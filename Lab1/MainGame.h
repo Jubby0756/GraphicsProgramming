@@ -71,6 +71,7 @@ private:
 	int printsThisMode;
 	DrawMode mode;
 	int objectCount;
+	int gridsSize; //newnew
 
 	// vec4 not vec3: std430 pads a vec3 array to 16 bytes a row
 	std::vector<glm::vec4> positions;

@@ -5,6 +5,7 @@
 #include "Camera.h"
 #include <iostream>
 #include <fstream>
+#include <unordered_map> //newnew
 
 class Shader
 {
@@ -14,149 +15,140 @@ public:
 	void Bind(); //Set gpu to use our shaders
 	void Update(const Transform& transform, const Camera& camera);
 	void init(const std::string& vertFile, const std::string& fragFile); 
-	void initGeo();
+	//void initGeo();
+	void initGeo(
+				const std::string& vertFile,
+				const std::string& geomFile,
+				const std::string& fragFile
+				);
 	void initCompute(const std::string& compFile);
 
-	GLuint getID() { return this->shaderID; }
-
-	std::string Shader::LoadShader(const std::string& fileName);
-	void Shader::CheckShaderError(GLuint shader, GLuint flag, bool isProgram, const std::string& errorMessage);
-	GLuint Shader::CreateShader(const std::string& text, unsigned int type);
+	GLuint getID() const{ return this->shaderID; }//communicates that retrieving shaderID aint modify the object
+	//bro i removed Shader casue why need the class qualification in class declaration?
+	std::string LoadShader(const std::string& fileName);
+	void CheckShaderError(GLuint shader, GLuint flag, bool isProgram, const std::string& errorMessage);
+	GLuint CreateShader(const std::string& text, unsigned int type);
 
     ~Shader();
 
 	// ------------------------------------------------------------------------
 	void setBool(const std::string& name, bool value) const
 	{
-		glUniform1i(glGetUniformLocation(shaderID, name.c_str()), (int)value);
-
-		if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
-		{
-			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
-			__debugbreak();
-		}
+		setInt(name, static_cast<int>(value));//true into 1, flase into 0
 	}
 	// ------------------------------------------------------------------------
 	void setInt(const std::string& name, int value) const
 	{
-		glUniform1i(glGetUniformLocation(shaderID, name.c_str()), value);
+		//glUniform1i(glGetUniformLocation(shaderID, name.c_str()), value);
 
-		if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
+		/*
+		* if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
 		{
 			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
 			__debugbreak();
+		}
+		*/
+
+		GLint location = getUniformLocation(name);
+
+		if (location != -1) 
+		{
+			glUniform1i(location, value);
 		}
 	}
 	// ------------------------------------------------------------------------
 	void setFloat(const std::string& name, float value) const
 	{
-		glUniform1f(glGetUniformLocation(shaderID, name.c_str()), value);
+		//glUniform1f(glGetUniformLocation(shaderID, name.c_str()), value);
 
-		//if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
-		//{
-		//	std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
-		//	__debugbreak();
-		//}
+		GLint location = getUniformLocation(name);
+
+		if (location != -1) 
+		{
+			glUniform1f(location, value);
+		}
 	}
 	// ------------------------------------------------------------------------
 	void setVec2(const std::string& name, const glm::vec2& value) const
 	{
-		glUniform2fv(glGetUniformLocation(shaderID, name.c_str()), 1, &value[0]);
-
-		if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
+		GLint location = getUniformLocation(name);
+		if (location != -1) 
 		{
-			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
-			__debugbreak();
+			glUniform2fv(location, 1, &value[0]);
 		}
+		
 	}
 	void setVec2(const std::string& name, float x, float y) const
 	{
-		glUniform2f(glGetUniformLocation(shaderID, name.c_str()), x, y);
+		/*
+		* glUniform2f(glGetUniformLocation(shaderID, name.c_str()), x, y);
 
 		if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
 		{
 			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
 			__debugbreak();
 		}
+		*/
+		setVec2(name, glm::vec2(x, y));
+		
 	}
 	// ------------------------------------------------------------------------
 	void setVec3(const std::string& name, const glm::vec3& value) const
 	{
-		glUniform3fv(glGetUniformLocation(shaderID, name.c_str()), 1, &value[0]);
-
-		if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
+		GLint location = getUniformLocation(name);
+		if (location != -1) 
 		{
-			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
-			__debugbreak();
+			glUniform3fv(location, 1, &value[0]);
 		}
+
 	}
 	void setVec3(const std::string& name, float x, float y, float z) const
 	{
-		glUniform3f(glGetUniformLocation(shaderID, name.c_str()), x, y, z);
-
-		if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
-		{
-			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
-			__debugbreak();
-		}
+		setVec3(name, glm::vec3(x, y, z));
 	}
 	// ------------------------------------------------------------------------
 	void setVec4(const std::string& name, const glm::vec4& value) const
 	{
-		glUniform4fv(glGetUniformLocation(shaderID, name.c_str()), 1, &value[0]);
-
-		if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
+		GLint location = getUniformLocation(name);
+		if (location != -1)
 		{
-			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
-			__debugbreak();
+			glUniform4fv(location, 1, &value[0]);
 		}
 	}
-	void setVec4(const std::string& name, float x, float y, float z, float w)
+	void setVec4(const std::string& name, float x, float y, float z, float w) const
 	{
-		glUniform4f(glGetUniformLocation(shaderID, name.c_str()), x, y, z, w);
-
-		if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
-		{
-			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
-			__debugbreak();
-		}
+		setVec4(name, glm::vec4(x, y, z, w));
 	}
 	// ------------------------------------------------------------------------
 	void setMat2(const std::string& name, const glm::mat2& mat) const
 	{
-		glUniformMatrix2fv(glGetUniformLocation(shaderID, name.c_str()), 1, GL_FALSE, &mat[0][0]);
-
-		if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
+		GLint location = getUniformLocation(name);
+		if (location != -1)
 		{
-			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
-			__debugbreak();
+			glUniformMatrix2fv(location, 1, GL_FALSE, &mat[0][0]);
 		}
 	}
 	// ------------------------------------------------------------------------
 	void setMat3(const std::string& name, const glm::mat3& mat) const
 	{
-		glUniformMatrix3fv(glGetUniformLocation(shaderID, name.c_str()), 1, GL_FALSE, &mat[0][0]);
-
-		if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
+		GLint location = getUniformLocation(name);
+		if (location != -1)
 		{
-			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
-			__debugbreak();
+			glUniformMatrix3fv(location, 1, GL_FALSE, &mat[0][0]);
 		}
 	}
 	// ------------------------------------------------------------------------
 	void setMat4(const std::string& name, const glm::mat4& mat) const
 	{
-		glUniformMatrix4fv(glGetUniformLocation(shaderID, name.c_str()), 1, GL_FALSE, &mat[0][0]);
-
-		if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
+		GLint location = getUniformLocation(name);
+		if (location != -1)
 		{
-			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
-			__debugbreak();
+			glUniformMatrix4fv(location, 1, GL_FALSE, &mat[0][0]);
 		}
 	}
 
 
-protected:
+//protected: ?
 private:
 	static const unsigned int NUM_SHADERS = 2; // number of shaders
 
@@ -170,5 +162,12 @@ private:
 	GLuint shaderID; // Track the shader program
 	GLuint shaders[NUM_SHADERS]; //array of shaders
 	GLuint shaders1[3];
-	GLuint uniforms[NUM_UNIFORMS]; //no of uniform variables
+	GLint uniforms[NUM_UNIFORMS]; //no of uniform variables
+	//^^ GLuint -> GLint cause glGetUnifromLocation returns signed integer
+	//cos -1 represents unavailable uniform 
+	//basically made it go from unsigned integer to a signed one :p
+
+	//new
+	GLint getUniformLocation(const std::string& name) const;
+	mutable std::unordered_map<std::string, GLint> uniformLocations;
 };

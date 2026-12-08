@@ -56,6 +56,7 @@ MainGame::MainGame()
 	printsThisMode = 0;
 	mode = DrawMode::CPU_UPDATE;
 	objectCount = START_OBJECT_COUNT;
+	gridsSize = 0; //newneww
 	moveTimeLoc = moveDtLoc = moveCountLoc = moveHalfSideLoc = moveBoxHeightLoc = -1;
 	cameraUBO = 0;
 	modelSSBO = 0;
@@ -144,31 +145,39 @@ void MainGame::placeCamera()
 	myCamera.initCamera(glm::vec3(0.0f, extent * CAMERA_HEIGHT_PER_EXTENT, -extent * CAMERA_BACK_PER_EXTENT),
 		CAMERA_FOV, (float)_gameDisplay.getWidth() / _gameDisplay.getHeight(), 0.1f, CAMERA_FAR);
 	myCamera.setLook(glm::vec3(0.0f, 0.0f, 0.0f));
+	updateCameraBuffer(); //instead of darw calling updateCamerBuffer all da time so did this so it can upload thhe camera data when it changes instead
 }
 
 // mode 2 moves the positions on the GPU, so a mode change starts the grid again
 void MainGame::setMode(DrawMode newMode)
 {
+	
+	if (mode == newMode)
+		return;
 	mode = newMode;
 	layoutGrid();
 }
 
 int MainGame::gridSide()
 {
-	return (int)ceilf(sqrtf((float)objectCount));
+	//return (int)ceilf(sqrtf((float)objectCount));
+	return gridsSize;
 }
 
 // Square grid on the XZ plane, centred on the origin. 10,000 objects is 100 x 100.
 // The only upload of positions and velocities. After this the compute shader owns them.
 void MainGame::layoutGrid()
 {
-	positions.resize(MAX_OBJECT_COUNT);
-	velocities.resize(MAX_OBJECT_COUNT);
-	transforms.resize(MAX_OBJECT_COUNT);
+	positions.resize(objectCount);
+	velocities.resize(objectCount);
+	transforms.resize(objectCount);
 
 	// mode 2 starts at random heights so the balls are not all on the floor
 	const bool scatterHeight = (mode != DrawMode::CPU_UPDATE);
-	const int side = gridSide();
+	//const int side = gridSide();
+	gridsSize = (static_cast<int>(ceilf(sqrtf(static_cast<float>(objectCount)))));
+	const int side = gridsSize;
+
 	unsigned int randomState = RANDOM_SEED;
 	for (int i = 0; i < objectCount; i++)
 	{
@@ -378,7 +387,7 @@ void MainGame::drawGame()
 
 	// update: CPU time making the per-object data. Mode 1 the loop, mode 2 the dispatch.
 	Uint64 t0 = SDL_GetPerformanceCounter();
-	updateCameraBuffer();
+	//updateCameraBuffer(); does this work XD
 	beginTimer(computeTimer);                  // nothing is dispatched in mode 1, so it reads ~0
 	switch (mode)
 	{

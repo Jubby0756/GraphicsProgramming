@@ -5,10 +5,14 @@ Shader::Shader()
 	shaderID = 0;
 	for (unsigned int i = 0; i < NUM_SHADERS; i++)
 		shaders[i] = 0;
+
+	for (unsigned int i = 0; i < 3; i++)
+		shaders1[i] = 0;
 }
 
 void Shader::init(const std::string& vertFile, const std::string& fragFile)
 {
+	uniformLocations.clear();
 	shaderID = glCreateProgram(); // create shader program (openGL saves as ref number)
 	shaders[0] = CreateShader(LoadShader(vertFile), GL_VERTEX_SHADER); // create vertex shader
 	shaders[1] = CreateShader(LoadShader(fragFile), GL_FRAGMENT_SHADER); // create fragment shader
@@ -31,12 +35,17 @@ void Shader::init(const std::string& vertFile, const std::string& fragFile)
 	uniforms[TRANSFORM_U] = glGetUniformLocation(shaderID, "transform"); // associate with the location of uniform variable within a program
 }
 
-void Shader::initGeo()
+void Shader::initGeo(
+					const std::string& vertFile,
+					const std::string& geomFile,
+					const std::string& fragFile
+					)//additional parameteres
 {
+	uniformLocations.clear();
 	shaderID = glCreateProgram(); // create shader program (openGL saves as ref number)
-	shaders1[0] = CreateShader(LoadShader("..\\res\\shaderGeoText.vert"), GL_VERTEX_SHADER); // create vertex shader
-	shaders1[1] = CreateShader(LoadShader("..\\res\\shaderGeoText.geom"), GL_GEOMETRY_SHADER); // create fragment shader
-	shaders1[2] = CreateShader(LoadShader("..\\res\\shaderGeoText.frag"), GL_FRAGMENT_SHADER); // create fragment shader
+	shaders1[0] = CreateShader(LoadShader(vertFile), GL_VERTEX_SHADER); // create vertex shader
+	shaders1[1] = CreateShader(LoadShader(geomFile), GL_GEOMETRY_SHADER); // create fragment shader
+	shaders1[2] = CreateShader(LoadShader(fragFile), GL_FRAGMENT_SHADER); // create fragment shader
 
 
 	for (unsigned int i = 0; i < 3; i++)
@@ -60,6 +69,7 @@ void Shader::initGeo()
 // a compute program has one stage and no vertex attributes to bind
 void Shader::initCompute(const std::string& compFile)
 {
+	uniformLocations.clear();
 	shaderID = glCreateProgram();
 	shaders[0] = CreateShader(LoadShader(compFile), GL_COMPUTE_SHADER);
 	glAttachShader(shaderID, shaders[0]);
@@ -80,6 +90,14 @@ Shader::~Shader()
 		glDetachShader(shaderID, shaders[i]); //detach shader from program
 		glDeleteShader(shaders[i]); //delete the sahders
 	}
+	for (unsigned int i = 0; i < 3; i++) 
+	{
+		if (shaders1[i] == 0)
+			continue;
+		glDetachShader(shaderID, shaders1[i]);
+		glDeleteShader(shaders1[i]);
+	}
+
 	glDeleteProgram(shaderID); // delete the program
 }
 
@@ -158,5 +176,19 @@ void Shader::CheckShaderError(GLuint shader, GLuint flag, bool isProgram, const 
 
 		std::cerr << errorMessage << ": '" << error << "'" << std::endl;
 	}
+}
+
+GLint Shader::getUniformLocation(const std::string& name) const
+{
+	auto found = uniformLocations.find(name);
+	if (found != uniformLocations.end())
+	{
+		return found->second;
+	}
+
+	GLint location = glGetUniformLocation(shaderID, name.c_str());
+	uniformLocations[name] = location;
+	return location;
+
 }
 
