@@ -399,3 +399,9 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# Keep graphics models + required dependencies!!
+!/res/**/*.obj
+!/deps/**/
+!/deps/**/*.lib
+!/deps/**/*.dll
