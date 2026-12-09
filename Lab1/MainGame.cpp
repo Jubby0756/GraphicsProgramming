@@ -98,6 +98,22 @@ void MainGame::initSystems()
 	mesh1.loadModel("..\\res\\ball.obj");
 	instancedShader.init("..\\res\\instanced.vert", "..\\res\\object.frag");
 
+	//EXPLOSION TIME
+	explosionMesh.loadModel("..\\res\\monkey3.obj");
+	explosionShader.initGeo(
+		"../res/shaderGeoText.vert",
+		"../res/shaderGeoText.geom",
+		"../res/shaderGeoText.frag"
+	);
+	explosionTexture.init("..\\res\\bricks.jpg");
+
+
+	//new
+	glm::vec3 explosionPosition(0.0f, 15.0f, 0.0f);
+	glm::vec3 explosionScale(8.5f, 8.5f, 8.5f);
+	explosionTransform.SetPos(explosionPosition);
+	explosionTransform.SetScale(explosionScale);
+
 	moveShader.initCompute("..\\res\\move.comp");
 	moveTimeLoc = glGetUniformLocation(moveShader.getID(), "time");
 	moveDtLoc = glGetUniformLocation(moveShader.getID(), "dt");
@@ -275,6 +291,18 @@ void MainGame::drawInstanced()
 	mesh1.drawInstanced(objectCount);
 }
 
+void MainGame::drawExplosion()
+{
+	explosionShader.Bind();
+	explosionTexture.Bind(0);
+	explosionShader.setInt("diffuse",0);
+	explosionShader.setFloat("time",counter);
+	explosionShader.setFloat("magnitude", 8.0f);
+	explosionShader.setFloat("explosionSpeed", 1.0f);
+	explosionShader.Update(explosionTransform, myCamera);
+	explosionMesh.draw();
+}
+
 void MainGame::beginTimer(GLuint* queries)
 {
 	glBeginQuery(GL_TIME_ELAPSED, queries[frameIndex & 1]);
@@ -407,6 +435,11 @@ void MainGame::drawGame()
 	if (mode == DrawMode::CPU_UPDATE)
 		uploadTransforms();
 	drawInstanced();
+	if (!benchmark) 
+	{
+		drawExplosion();
+	}
+
 	submitMsTotal += msSince(t1);
 	endTimer();
 

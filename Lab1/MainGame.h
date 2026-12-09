@@ -8,6 +8,7 @@
 #include "Mesh.h"
 #include "transform.h"
 #include "SkyBox.h"
+#include "Texture.h"
 
 enum class GameState { PLAY, EXIT };
 
@@ -53,6 +54,7 @@ private:
 	void uploadTransforms();               // mode 1
 	void dispatchMove();                   // mode 2
 	void drawInstanced();
+	void drawExplosion(); //new
 
 	void beginTimer(GLuint* queries);
 	void endTimer();
@@ -66,6 +68,11 @@ private:
 	Shader instancedShader; // instanced.vert: model[gl_InstanceID] from the SSBO
 	Shader moveShader;      // move.comp
 	Skybox skybox;
+	//EXPLOSION
+	Shader explosionShader;
+	Mesh explosionMesh;
+	Texture explosionTexture;
+	Transform explosionTransform;
 
 	bool benchmark;        // --bench: cycle modes 1 and 2, one timing line each, then exit
 	int printsThisMode;

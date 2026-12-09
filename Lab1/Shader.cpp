@@ -135,6 +135,7 @@ GLuint Shader::CreateShader(const std::string& text, unsigned int type)
 
 std::string Shader::LoadShader(const std::string& fileName)
 {
+	std::cout << "the shader loading is " << fileName << std::endl;
 	std::ifstream file;
 	file.open((fileName).c_str());
 
@@ -154,6 +155,7 @@ std::string Shader::LoadShader(const std::string& fileName)
 		std::cerr << "Unable to load shader: " << fileName << std::endl;
 	}
 
+	std::cout << "the shader source size is " << output.size() << std::endl;
 	return output;
 }
 

@@ -16,13 +16,17 @@ out vec2 TexCoords;
 //Uniform variabe
 uniform float time;
 
+//i be declaring 2 more float uniforms
+uniform float magnitude;
+uniform float explosionSpeed;
+
 
 vec4 explode(vec4 position, vec3 normal)
 {
 //Amout of explosion
-    float magnitude = 8.0;
+    //float magnitude = 8.0;
 	//Direction of explosion, going along normal
-    vec3 direction = normal * ((sin(time) + 1.0) / 2.0) * magnitude; 
+    vec3 direction = normal * ((sin(time*explosionSpeed) + 1.0) / 2.0) * magnitude; 
 	//Returning position
     return position + vec4(direction, 0.0);
 }
