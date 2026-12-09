@@ -33,6 +33,7 @@ static const float CAMERA_HEIGHT_PER_EXTENT = 0.35f;
 static const float CAMERA_BACK_PER_EXTENT = 0.75f;
 static const float CAMERA_FOV = 70.0f;
 static const float CAMERA_FAR = 5000.0f;
+static const float MOUSE_SENSITIVITY = 0.002f;
 
 // 0 up to just under 1. Top 24 bits, the low bits of an LCG are poor.
 static float nextRandom01(unsigned int& state)
@@ -94,6 +95,9 @@ void MainGame::run(bool bench, int startCount)
 void MainGame::initSystems()
 {
 	_gameDisplay.initDisplay();
+
+	if (!benchmark)
+		SDL_SetRelativeMouseMode(SDL_TRUE);
 
 	mesh1.loadModel("..\\res\\ball.obj");
 	instancedShader.init("..\\res\\instanced.vert", "..\\res\\object.frag");
@@ -398,6 +402,8 @@ void MainGame::gameLoop()
 	while (_gameState != GameState::EXIT)
 	{
 		processInput();
+		//new
+		updateCameraMovement();
 		drawGame();
 	}
 }
@@ -412,9 +418,32 @@ void MainGame::processInput()
 		case SDL_QUIT:
 			_gameState = GameState::EXIT;
 			break;
+		case SDL_MOUSEBUTTONDOWN:
+			if (!benchmark && evnt.button.button == SDL_BUTTON_LEFT) 
+			{
+				SDL_SetRelativeMouseMode(SDL_TRUE);
+			}
+			break;
+		case SDL_MOUSEMOTION:
+			if (!benchmark && SDL_GetRelativeMouseMode()) 
+			{
+				myCamera.RotateY(-evnt.motion.xrel * MOUSE_SENSITIVITY);
+				myCamera.Pitch(-evnt.motion.xrel * MOUSE_SENSITIVITY);
+				updateCameraBuffer();
+
+			}
+			break;
 		case SDL_KEYDOWN:
 			if (evnt.key.repeat)   // a held key must not fire again
 				break;
+			if (!benchmark && evnt.key.keysym.sym == SDLK_r) 
+			{
+				placeCamera();
+			}
+			if (evnt.key.keysym.sym == SDLK_ESCAPE) 
+			{
+				SDL_SetRelativeMouseMode(SDL_FALSE);
+			}
 			if (evnt.key.keysym.sym >= SDLK_1 && evnt.key.keysym.sym <= SDLK_2)
 				setMode((DrawMode)(evnt.key.keysym.sym - SDLK_1 + 1));
 			if (evnt.key.keysym.sym == SDLK_UP || evnt.key.keysym.sym == SDLK_DOWN)
@@ -437,9 +466,60 @@ void MainGame::processInput()
 	}
 }
 
+void MainGame::updateCameraMovement()
+{
+	if (benchmark)
+		return;
+
+	const Uint8* keys = SDL_GetKeyboardState(nullptr);
+	//const float cameraSpeed = 70.0f;
+	const float cameraSpeed = keys[SDL_SCANCODE_LSHIFT] ? 180.0f : 60.0f;
+	const float movement = cameraSpeed * deltaSeconds;
+	bool cameraMoved = false;
+
+	if (keys[SDL_SCANCODE_W]) 
+	{
+		myCamera.MoveForward(movement);
+		cameraMoved = true;
+	}
+	if (keys[SDL_SCANCODE_S])
+	{
+		myCamera.MoveForward(-movement);
+		cameraMoved = true;
+	}
+	if (keys[SDL_SCANCODE_A])
+	{
+		myCamera.MoveRight(movement);
+		cameraMoved = true;
+	}
+	if (keys[SDL_SCANCODE_D])
+	{
+		myCamera.MoveRight(-movement);
+		cameraMoved = true;
+	}
+
+	if (keys[SDL_SCANCODE_Q])
+	{
+		myCamera.MoveVertical(-movement);
+		cameraMoved = true;
+	}
+
+	if (keys[SDL_SCANCODE_E])
+	{
+		myCamera.MoveVertical(movement);
+		cameraMoved = true;
+	}
+
+	if (cameraMoved) 
+	{
+		updateCameraBuffer();
+	}
+}
+
 void MainGame::drawGame()
 {
 	_gameDisplay.clearDisplay(0.8f, 0.8f, 0.8f, 1.0f);
+
 
 	// update: CPU time making the per-object data. Mode 1 the loop, mode 2 the dispatch.
 	Uint64 t0 = SDL_GetPerformanceCounter();

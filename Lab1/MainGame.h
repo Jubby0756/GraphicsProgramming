@@ -46,6 +46,8 @@ private:
 	void layoutGrid();
 	void initGpuBuffers();
 	void processInput();
+	//new
+	void updateCameraMovement();
 	void gameLoop();
 	void drawGame();
 

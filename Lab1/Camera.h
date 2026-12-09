@@ -16,6 +16,7 @@ public:
 		this->forward = glm::vec3(0.0f, 0.0f, 1.0f);
 		this->up = glm::vec3(0.0f, 1.0f, 0.0f);
 		this->projection = glm::perspective(fov, aspect, nearClip, farClip);
+		pitchAngle = 0.0f;
 	}
 
 	glm::vec3 getPos()
@@ -26,6 +27,7 @@ public:
 	void setLook(glm::vec3 modelPos)
 	{
 		forward = glm::vec3(glm::normalize(modelPos - pos));
+		pitchAngle = glm::asin(forward.y);
 	}
 
 	inline glm::mat4 getViewProjection() const
@@ -53,12 +55,37 @@ public:
 		pos += glm::cross(up, forward) * amt;
 	}
 
+	void MoveVertical(float amt) 
+	{
+		pos.y += amt;
+
+	}
+
 	void Pitch(float angle)
 	{
+		/*
+		* glm::vec3 right = glm::normalize(glm::cross(up, forward));
+
+		forward = glm::vec3(glm::normalize(glm::rotate(angle, right) * glm::vec4(forward, 0.0)));
+		up = glm::normalize(glm::cross(forward, right));
+
+		*/
+
+		const float maxPitch = glm::radians(89.0f);
+		float newPitch = glm::clamp(
+			pitchAngle + angle,
+			-maxPitch,
+			maxPitch
+		);
+
+		angle = newPitch - pitchAngle;
+		pitchAngle = newPitch;
+
 		glm::vec3 right = glm::normalize(glm::cross(up, forward));
 
 		forward = glm::vec3(glm::normalize(glm::rotate(angle, right) * glm::vec4(forward, 0.0)));
 		up = glm::normalize(glm::cross(forward, right));
+
 	}
 
 	void RotateY(float angle)
@@ -77,6 +104,9 @@ private:
 	glm::vec3 pos;
 	glm::vec3 forward;
 	glm::vec3 up;
+
+	//new
+	float pitchAngle = 0.0f;
 };
 
 
