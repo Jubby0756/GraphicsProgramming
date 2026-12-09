@@ -55,6 +55,7 @@ private:
 	void dispatchMove();                   // mode 2
 	void drawInstanced();
 	void drawExplosion(); //new
+	void drawReflection(); //new
 
 	void beginTimer(GLuint* queries);
 	void endTimer();
@@ -73,6 +74,10 @@ private:
 	Mesh explosionMesh;
 	Texture explosionTexture;
 	Transform explosionTransform;
+	//MORE
+	Shader reflectionShader;
+	Texture reflectionTexture;
+	Transform reflectionTransform;
 
 	bool benchmark;        // --bench: cycle modes 1 and 2, one timing line each, then exit
 	int printsThisMode;

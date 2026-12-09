@@ -108,11 +108,24 @@ void MainGame::initSystems()
 	explosionTexture.init("..\\res\\bricks.jpg");
 
 
+	reflectionShader.init(
+		"../res/shaderReflection.vert",
+		"../res/shaderReflection.frag"
+		);
+
+	reflectionTexture.init("../res/bricks.jpg");
+
+
 	//new
-	glm::vec3 explosionPosition(0.0f, 15.0f, 0.0f);
+	glm::vec3 explosionPosition(-20.0f, 15.0f, 0.0f);
 	glm::vec3 explosionScale(8.5f, 8.5f, 8.5f);
 	explosionTransform.SetPos(explosionPosition);
 	explosionTransform.SetScale(explosionScale);
+
+	glm::vec3 reflectionPosition(20.0f, 15.0f, 0.0f);
+	glm::vec3 reflectionScale(8.5f, 8.5f, 8.5f);
+	reflectionTransform.SetPos(reflectionPosition);
+	reflectionTransform.SetScale(reflectionScale);
 
 	moveShader.initCompute("..\\res\\move.comp");
 	moveTimeLoc = glGetUniformLocation(moveShader.getID(), "time");
@@ -303,6 +316,21 @@ void MainGame::drawExplosion()
 	explosionMesh.draw();
 }
 
+void MainGame::drawReflection() 
+{
+	reflectionShader.Bind();
+	reflectionTexture.Bind(0);
+	reflectionShader.setInt("surfaceTexture", 0);
+	reflectionShader.setFloat("reflectionStrength", 0.5f);
+	glActiveTexture(GL_TEXTURE2);
+	glBindTexture(GL_TEXTURE_CUBE_MAP, skybox.textureID);
+	reflectionShader.setInt("skybox", 2);
+	reflectionShader.setVec3("cameraPos", myCamera.getPos());
+	reflectionShader.setMat4("model", reflectionTransform.GetModel());
+	reflectionShader.Update(reflectionTransform, myCamera);
+	mesh1.draw();
+}
+
 void MainGame::beginTimer(GLuint* queries)
 {
 	glBeginQuery(GL_TIME_ELAPSED, queries[frameIndex & 1]);
@@ -438,6 +466,7 @@ void MainGame::drawGame()
 	if (!benchmark) 
 	{
 		drawExplosion();
+		drawReflection();
 	}
 
 	submitMsTotal += msSince(t1);
