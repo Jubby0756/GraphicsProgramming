@@ -13,6 +13,12 @@
 #include "Portal.h"
 #include "Framebuffer.h"
 
+//        (\     /)
+//         \\___//
+//        (=' . '=)
+//         (")_(")
+
+
 #pragma region enums + structures
 
 enum class GameState { PLAY, EXIT };

@@ -4,6 +4,10 @@
 #include <cmath>
 #include <cstdint>
 
+//               /\___/\
+//              (=^ . ^=)  
+//               (") (")_/
+
 
 #pragma region constants
 
