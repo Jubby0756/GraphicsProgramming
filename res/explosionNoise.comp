@@ -1,0 +1,32 @@
+#version 450 core
+
+//computes size
+layout (local_size_x = 16, local_size_y = 16) in;
+
+//outputs noise texture
+layout (r32f, binding = 0) uniform writeonly image2D noiseTexture;
+
+//generates pseudo-random values
+float generateNoise(vec2 position)
+{
+    return fract(sin(dot(position, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void main()
+{
+    //calcs current pixel coords
+    ivec2 pixelPosition = ivec2(gl_GlobalInvocationID.xy);
+
+    //gets texture dimensions
+    ivec2 textureSize = imageSize(noiseTexture);
+
+    //stops outofbounds access
+    if (any(greaterThanEqual(pixelPosition, textureSize)))
+        return;
+
+    //noise value
+    float noiseValue = generateNoise(vec2(pixelPosition));
+
+    //writes noise into texture
+    imageStore(noiseTexture, pixelPosition, vec4(noiseValue, 0.0, 0.0, 1.0));
+}

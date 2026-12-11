@@ -1,84 +1,14 @@
 #include "Shader.h"
 
+#pragma region constructor + deconstructor
 Shader::Shader()
 {
+	//initialises shader ids to stop any invalid shader cleanup
 	shaderID = 0;
 	for (unsigned int i = 0; i < NUM_SHADERS; i++)
 		shaders[i] = 0;
-
 	for (unsigned int i = 0; i < 3; i++)
 		shaders1[i] = 0;
-}
-
-void Shader::init(const std::string& vertFile, const std::string& fragFile)
-{
-	uniformLocations.clear();
-	shaderID = glCreateProgram(); // create shader program (openGL saves as ref number)
-	shaders[0] = CreateShader(LoadShader(vertFile), GL_VERTEX_SHADER); // create vertex shader
-	shaders[1] = CreateShader(LoadShader(fragFile), GL_FRAGMENT_SHADER); // create fragment shader
-
-	for (unsigned int i = 0; i < NUM_SHADERS; i++)
-	{
-		glAttachShader(shaderID, shaders[i]); //add all our shaders to the shader program "shaders" 
-	}
-
-	glBindAttribLocation(shaderID, 0, "VertexPosition"); // associate attribute variable with our shader program attribute (in this case attribute vec3 position;)
-	glBindAttribLocation(shaderID, 1, "VertexTexCoord");
-	glBindAttribLocation(shaderID, 2, "VertexNormal");
-
-	glLinkProgram(shaderID); //create executables that will run on the GPU shaders
-	CheckShaderError(shaderID, GL_LINK_STATUS, true, "Error: Shader program linking failed"); // cheack for error
-
-	glValidateProgram(shaderID); //check the entire program is valid
-	CheckShaderError(shaderID, GL_VALIDATE_STATUS, true, "Error: Shader program not valid");
-
-	uniforms[TRANSFORM_U] = glGetUniformLocation(shaderID, "transform"); // associate with the location of uniform variable within a program
-}
-
-void Shader::initGeo(
-					const std::string& vertFile,
-					const std::string& geomFile,
-					const std::string& fragFile
-					)//additional parameteres
-{
-	uniformLocations.clear();
-	shaderID = glCreateProgram(); // create shader program (openGL saves as ref number)
-	shaders1[0] = CreateShader(LoadShader(vertFile), GL_VERTEX_SHADER); // create vertex shader
-	shaders1[1] = CreateShader(LoadShader(geomFile), GL_GEOMETRY_SHADER); // create fragment shader
-	shaders1[2] = CreateShader(LoadShader(fragFile), GL_FRAGMENT_SHADER); // create fragment shader
-
-
-	for (unsigned int i = 0; i < 3; i++)
-	{
-		glAttachShader(shaderID, shaders1[i]); //add all our shaders to the shader program "shaders" 
-	}
-
-	glBindAttribLocation(shaderID, 0, "VertexPosition"); // associate attribute variable with our shader program attribute (in this case attribute vec3 position;)
-	glBindAttribLocation(shaderID, 1, "VertexTexCoord");
-	glBindAttribLocation(shaderID, 2, "VertexNormal");
-
-	glLinkProgram(shaderID); //create executables that will run on the GPU shaders
-	CheckShaderError(shaderID, GL_LINK_STATUS, true, "Error: Shader program linking failed"); // cheack for error
-
-	glValidateProgram(shaderID); //check the entire program is valid
-	CheckShaderError(shaderID, GL_VALIDATE_STATUS, true, "Error: Shader program not valid");
-
-	uniforms[TRANSFORM_U] = glGetUniformLocation(shaderID, "transform"); // associate with the location of uniform variable within a program
-}
-
-// a compute program has one stage and no vertex attributes to bind
-void Shader::initCompute(const std::string& compFile)
-{
-	uniformLocations.clear();
-	shaderID = glCreateProgram();
-	shaders[0] = CreateShader(LoadShader(compFile), GL_COMPUTE_SHADER);
-	glAttachShader(shaderID, shaders[0]);
-
-	glLinkProgram(shaderID);
-	CheckShaderError(shaderID, GL_LINK_STATUS, true, "Error: Compute program linking failed");
-
-	glValidateProgram(shaderID);
-	CheckShaderError(shaderID, GL_VALIDATE_STATUS, true, "Error: Compute program not valid");
 }
 
 Shader::~Shader()
@@ -87,58 +17,127 @@ Shader::~Shader()
 	{
 		if (shaders[i] == 0)
 			continue;
-		glDetachShader(shaderID, shaders[i]); //detach shader from program
-		glDeleteShader(shaders[i]); //delete the sahders
+		glDetachShader(shaderID, shaders[i]); //detachs shader from program
+		glDeleteShader(shaders[i]); //deletes the sahders
 	}
-	for (unsigned int i = 0; i < 3; i++) 
+	for (unsigned int i = 0; i < 3; i++)
 	{
 		if (shaders1[i] == 0)
 			continue;
 		glDetachShader(shaderID, shaders1[i]);
 		glDeleteShader(shaders1[i]);
 	}
-
-	glDeleteProgram(shaderID); // delete the program
+	glDeleteProgram(shaderID); //deletes the program
 }
+
+#pragma endregion
+
+#pragma region init
+
+void Shader::init(const std::string& vertFile, const std::string& fragFile)
+{
+	//clears cached uniform locations when creating new shader program
+	uniformLocations.clear();
+	shaderID = glCreateProgram();
+	shaders[0] = CreateShader(LoadShader(vertFile), GL_VERTEX_SHADER);
+	shaders[1] = CreateShader(LoadShader(fragFile), GL_FRAGMENT_SHADER);
+
+	for (unsigned int i = 0; i < NUM_SHADERS; i++)
+	{
+		glAttachShader(shaderID, shaders[i]);
+	}
+
+	glBindAttribLocation(shaderID, 0, "VertexPosition");
+	glBindAttribLocation(shaderID, 1, "VertexTexCoord");
+	glBindAttribLocation(shaderID, 2, "VertexNormal");
+
+	glLinkProgram(shaderID);
+	CheckShaderError(shaderID, GL_LINK_STATUS, true, "shader program linking has failed X((");
+
+	glValidateProgram(shaderID);
+	CheckShaderError(shaderID, GL_VALIDATE_STATUS, true, "shader program aint valid!!");
+	uniforms[TRANSFORM_U] = glGetUniformLocation(shaderID, "transform");
+}
+
+void Shader::initGeo(const std::string& vertFile, const std::string& geomFile, const std::string& fragFile)//more parametres
+{
+	//same as above
+	uniformLocations.clear();
+	shaderID = glCreateProgram();
+	shaders1[0] = CreateShader(LoadShader(vertFile), GL_VERTEX_SHADER);//vertex shader
+	shaders1[1] = CreateShader(LoadShader(geomFile), GL_GEOMETRY_SHADER);//geometry shader
+	shaders1[2] = CreateShader(LoadShader(fragFile), GL_FRAGMENT_SHADER);//fragment shader
+
+	for (unsigned int i = 0; i < 3; i++)
+	{
+		glAttachShader(shaderID, shaders1[i]);//adds all shaders
+	}
+
+	glBindAttribLocation(shaderID, 0, "VertexPosition");
+	glBindAttribLocation(shaderID, 1, "VertexTexCoord");
+	glBindAttribLocation(shaderID, 2, "VertexNormal");
+
+	glLinkProgram(shaderID);
+	CheckShaderError(shaderID, GL_LINK_STATUS, true, "shader program linking has failed X((");//cheack for error
+	glValidateProgram(shaderID);
+	CheckShaderError(shaderID, GL_VALIDATE_STATUS, true, "shader program aint valid!!");
+	uniforms[TRANSFORM_U] = glGetUniformLocation(shaderID, "transform");
+}
+
+void Shader::initCompute(const std::string& compFile)
+{
+	//same as above
+	uniformLocations.clear();
+	shaderID = glCreateProgram();
+	shaders[0] = CreateShader(LoadShader(compFile), GL_COMPUTE_SHADER);
+	glAttachShader(shaderID, shaders[0]);
+	glLinkProgram(shaderID);
+	CheckShaderError(shaderID, GL_LINK_STATUS, true, "compute program IS NOT VALID");
+	glValidateProgram(shaderID);
+	CheckShaderError(shaderID, GL_VALIDATE_STATUS, true, "compute program IS NOT VALID");
+}
+
+#pragma endregion
+
+#pragma region operations
 
 void Shader::Bind()
 {
-	glUseProgram(shaderID); //installs the program object specified by program as part of rendering state
+	glUseProgram(shaderID);//installs program object
 }
 
 void Shader::Update(const Transform& transform, const Camera& camera)
 {
-	glm::mat4 mvp = camera.getViewProjection() * transform.GetModel();
-	glUniformMatrix4fv(uniforms[TRANSFORM_U], 1, GLU_FALSE, &mvp[0][0]);
+	const glm::mat4 mvp = camera.getViewProjection() * transform.GetModel();
+	glUniformMatrix4fv(uniforms[TRANSFORM_U], 1, GL_FALSE, &mvp[0][0]);
 }
 
+#pragma endregion
+
+#pragma region shader loadin, create and error check
 
 GLuint Shader::CreateShader(const std::string& text, unsigned int type)
 {
-	GLuint shader = glCreateShader(type); //create shader based on specified type
+	GLuint shader = glCreateShader(type);
 
-	if (shader == 0) //if == 0 shader no created
-		std::cerr << "Error type creation failed " << type << std::endl;
+	if (shader == 0)
+		std::cerr << "errror type creation has failed " << type << std::endl;
 
-	const GLchar* stringSource[1]; //convert strings into list of c-strings
+	const GLchar* stringSource[1];
 	stringSource[0] = text.c_str();
 	GLint lengths[1];
 	lengths[0] = text.length();
-
-	glShaderSource(shader, 1, stringSource, lengths); //send source code to opengl
-	glCompileShader(shader); //get open gl to compile shader code
-
-	CheckShaderError(shader, GL_COMPILE_STATUS, false, "Error compiling shader!"); //check for compile error
-
+	glShaderSource(shader, 1, stringSource, lengths);
+	glCompileShader(shader);
+	CheckShaderError(shader, GL_COMPILE_STATUS, false, "ERROR in compiling shader!");
 	return shader;
 }
 
 std::string Shader::LoadShader(const std::string& fileName)
 {
-	std::cout << "the shader loading is " << fileName << std::endl;
+	std::cout << "shader loading issss " << fileName << std::endl;
 	std::ifstream file;
 	file.open((fileName).c_str());
-
 	std::string output;
 	std::string line;
 
@@ -152,10 +151,10 @@ std::string Shader::LoadShader(const std::string& fileName)
 	}
 	else
 	{
-		std::cerr << "Unable to load shader: " << fileName << std::endl;
+		std::cerr << "cant load shader ---> " << fileName << std::endl;
 	}
 
-	std::cout << "the shader source size is " << output.size() << std::endl;
+	std::cout << "shader size is -----> " << output.size() << std::endl;
 	return output;
 }
 
@@ -175,22 +174,30 @@ void Shader::CheckShaderError(GLuint shader, GLuint flag, bool isProgram, const 
 			glGetProgramInfoLog(shader, sizeof(error), NULL, error);
 		else
 			glGetShaderInfoLog(shader, sizeof(error), NULL, error);
-
 		std::cerr << errorMessage << ": '" << error << "'" << std::endl;
 	}
 }
 
+#pragma endregion
+
+#pragma region uniform caching
+
+//retrieves uniform locations WITHOUT repeated openGL lookups
 GLint Shader::getUniformLocation(const std::string& name) const
 {
+	//checks  if uniform locations are already cached
 	auto found = uniformLocations.find(name);
 	if (found != uniformLocations.end())
 	{
 		return found->second;
 	}
 
+	//IF NOT then retrieves + stores the uniform location
 	GLint location = glGetUniformLocation(shaderID, name.c_str());
 	uniformLocations[name] = location;
 	return location;
 
 }
+
+#pragma endregion
 

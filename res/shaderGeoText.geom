@@ -1,58 +1,80 @@
-//Version number
-#version 330 core
+#version 400 core
 
-//Layout qualfier
+//geom layout
 layout (triangles) in;
 layout (triangle_strip, max_vertices = 3) out;
 
-//Passing in texture coordinates
-in VS_OUT {
+//data received from vertex shader
+in VS_OUT
+{
     vec2 texCoords;
+    vec3 worldPosition;
 } gs_in[];
 
-//Passing out texture coordinates
-out vec2 TexCoords; 
+//data passed to frag shader
+out vec2 TexCoords;
 
-//Uniform variabe
+//camera trasnform
+uniform mat4 viewProjection;
+
+//explosion settings
 uniform float time;
-
-//i be declaring 2 more float uniforms
 uniform float magnitude;
 uniform float explosionSpeed;
 
+//noise settings
+uniform sampler2D explosionNoiseTexture;
+uniform bool useExplosionNoise;
+uniform float explosionNoiseStrength;
 
-vec4 explode(vec4 position, vec3 normal)
-{
-//Amout of explosion
-    //float magnitude = 8.0;
-	//Direction of explosion, going along normal
-    vec3 direction = normal * ((sin(time*explosionSpeed) + 1.0) / 2.0) * magnitude; 
-	//Returning position
-    return position + vec4(direction, 0.0);
-}
-
+//calc triangles worldspace
 vec3 GetNormal()
 {
-//Getting the normal vector of each vertex
-   vec3 a = vec3(gl_in[0].gl_Position) - vec3(gl_in[1].gl_Position);
-   vec3 b = vec3(gl_in[2].gl_Position) - vec3(gl_in[1].gl_Position);
-   //returns the cross product between the two vectors calculated
-   return normalize(cross(a, b));
+    vec3 edge1 = gs_in[1].worldPosition - gs_in[0].worldPosition;
+    vec3 edge2 = gs_in[2].worldPosition - gs_in[0].worldPosition;
+
+    return normalize(cross(edge1, edge2));
+}
+
+//gwt consistent noise valuse for each triangle
+float GetTriangleNoise()
+{
+    ivec2 noiseSize = textureSize(explosionNoiseTexture, 0);
+
+    //convert triangleid into texture coords
+    int triangleID = gl_PrimitiveIDIn;
+
+    ivec2 noiseCoordinate = ivec2(triangleID % noiseSize.x, (triangleID / noiseSize.x) % noiseSize.y);
+
+    //get noise value
+    return texelFetch(explosionNoiseTexture, noiseCoordinate, 0).r;
 }
 
 void main()
 {
-//Getting normal
+    //calc face normal :D
     vec3 normal = GetNormal();
-//Setting current vertex position
-    gl_Position = explode(gl_in[0].gl_Position, normal);
-    TexCoords = gs_in[0].texCoords;
-    EmitVertex();
-    gl_Position = explode(gl_in[1].gl_Position, normal);
-    TexCoords = gs_in[1].texCoords;
-    EmitVertex();
-    gl_Position = explode(gl_in[2].gl_Position, normal);
-    TexCoords = gs_in[2].texCoords;
-    EmitVertex();
+
+    float explosionAmount = ((sin(time * explosionSpeed) + 1.0) / 2.0) * magnitude;
+
+//vary displacement using noise texture
+if (useExplosionNoise)
+{
+    float noiseValue = GetTriangleNoise();
+    float noiseMultiplier = mix(1.0 - explosionNoiseStrength, 1.0 + explosionNoiseStrength, noiseValue);
+    explosionAmount *= noiseMultiplier;
+}
+
+vec3 displacement = normal * explosionAmount;
+
+    //displace each vertex in world space
+    for (int i = 0; i < 3; i++)
+    {
+        vec3 explodedPosition = gs_in[i].worldPosition + displacement;
+        //convert world pos to clip space
+        gl_Position = viewProjection * vec4(explodedPosition, 1.0);
+        TexCoords = gs_in[i].texCoords;
+        EmitVertex();
+    }
     EndPrimitive();
-}  
+}

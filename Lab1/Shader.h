@@ -5,17 +5,20 @@
 #include "Camera.h"
 #include <iostream>
 #include <fstream>
-#include <unordered_map> //newnew
+#include <unordered_map> //newnew for uniform caching
 
 class Shader
 {
 public:
-	Shader();
 
-	void Bind(); //Set gpu to use our shaders
-	void Update(const Transform& transform, const Camera& camera);
+#pragma region constructor + deconstructor
+	Shader();
+	~Shader();
+#pragma endregion
+
+#pragma region init
+
 	void init(const std::string& vertFile, const std::string& fragFile); 
-	//void initGeo();
 	void initGeo(
 				const std::string& vertFile,
 				const std::string& geomFile,
@@ -23,32 +26,33 @@ public:
 				);
 	void initCompute(const std::string& compFile);
 
-	GLuint getID() const{ return this->shaderID; }//communicates that retrieving shaderID aint modify the object
-	//bro i removed Shader casue why need the class qualification in class declaration?
+#pragma endregion
+
+#pragma region operations
+
+	void Bind();
+	void Update(const Transform& transform, const Camera& camera);
+	GLuint getID() const { return this->shaderID; }
+
+#pragma endregion
+
+#pragma region shader laoding, check + create
+
 	std::string LoadShader(const std::string& fileName);
 	void CheckShaderError(GLuint shader, GLuint flag, bool isProgram, const std::string& errorMessage);
 	GLuint CreateShader(const std::string& text, unsigned int type);
 
-    ~Shader();
+#pragma endregion
 
-	// ------------------------------------------------------------------------
+#pragma region scalar uniform SETTERS
+
 	void setBool(const std::string& name, bool value) const
 	{
 		setInt(name, static_cast<int>(value));//true into 1, flase into 0
 	}
-	// ------------------------------------------------------------------------
+
 	void setInt(const std::string& name, int value) const
 	{
-		//glUniform1i(glGetUniformLocation(shaderID, name.c_str()), value);
-
-		/*
-		* if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
-		{
-			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
-			__debugbreak();
-		}
-		*/
-
 		GLint location = getUniformLocation(name);
 
 		if (location != -1) 
@@ -56,11 +60,9 @@ public:
 			glUniform1i(location, value);
 		}
 	}
-	// ------------------------------------------------------------------------
+
 	void setFloat(const std::string& name, float value) const
 	{
-		//glUniform1f(glGetUniformLocation(shaderID, name.c_str()), value);
-
 		GLint location = getUniformLocation(name);
 
 		if (location != -1) 
@@ -68,7 +70,11 @@ public:
 			glUniform1f(location, value);
 		}
 	}
-	// ------------------------------------------------------------------------
+
+#pragma endregion
+
+#pragma region set234
+
 	void setVec2(const std::string& name, const glm::vec2& value) const
 	{
 		GLint location = getUniformLocation(name);
@@ -80,19 +86,10 @@ public:
 	}
 	void setVec2(const std::string& name, float x, float y) const
 	{
-		/*
-		* glUniform2f(glGetUniformLocation(shaderID, name.c_str()), x, y);
-
-		if ((glGetUniformLocation(shaderID, name.c_str()) == -1))
-		{
-			std::cerr << "Unable to load shader: " << name.c_str() << std::endl;
-			__debugbreak();
-		}
-		*/
 		setVec2(name, glm::vec2(x, y));
 		
 	}
-	// ------------------------------------------------------------------------
+
 	void setVec3(const std::string& name, const glm::vec3& value) const
 	{
 		GLint location = getUniformLocation(name);
@@ -102,11 +99,12 @@ public:
 		}
 
 	}
+
 	void setVec3(const std::string& name, float x, float y, float z) const
 	{
 		setVec3(name, glm::vec3(x, y, z));
 	}
-	// ------------------------------------------------------------------------
+
 	void setVec4(const std::string& name, const glm::vec4& value) const
 	{
 		GLint location = getUniformLocation(name);
@@ -115,11 +113,16 @@ public:
 			glUniform4fv(location, 1, &value[0]);
 		}
 	}
+
 	void setVec4(const std::string& name, float x, float y, float z, float w) const
 	{
 		setVec4(name, glm::vec4(x, y, z, w));
 	}
-	// ------------------------------------------------------------------------
+
+#pragma endregion
+
+#pragma region mat234
+
 	void setMat2(const std::string& name, const glm::mat2& mat) const
 	{
 		GLint location = getUniformLocation(name);
@@ -128,7 +131,7 @@ public:
 			glUniformMatrix2fv(location, 1, GL_FALSE, &mat[0][0]);
 		}
 	}
-	// ------------------------------------------------------------------------
+
 	void setMat3(const std::string& name, const glm::mat3& mat) const
 	{
 		GLint location = getUniformLocation(name);
@@ -137,7 +140,7 @@ public:
 			glUniformMatrix3fv(location, 1, GL_FALSE, &mat[0][0]);
 		}
 	}
-	// ------------------------------------------------------------------------
+
 	void setMat4(const std::string& name, const glm::mat4& mat) const
 	{
 		GLint location = getUniformLocation(name);
@@ -146,11 +149,15 @@ public:
 			glUniformMatrix4fv(location, 1, GL_FALSE, &mat[0][0]);
 		}
 	}
+#pragma endregion
 
 
 //protected: ?
 private:
-	static const unsigned int NUM_SHADERS = 2; // number of shaders
+
+#pragma region private
+
+	static const unsigned int NUM_SHADERS = 2; //no of shaders
 
 	enum
 	{
@@ -159,15 +166,16 @@ private:
 		NUM_UNIFORMS
 	};
 
-	GLuint shaderID; // Track the shader program
+	GLuint shaderID; //tracks  shader program
 	GLuint shaders[NUM_SHADERS]; //array of shaders
 	GLuint shaders1[3];
 	GLint uniforms[NUM_UNIFORMS]; //no of uniform variables
 	//^^ GLuint -> GLint cause glGetUnifromLocation returns signed integer
 	//cos -1 represents unavailable uniform 
 	//basically made it go from unsigned integer to a signed one :p
-
 	//new
 	GLint getUniformLocation(const std::string& name) const;
 	mutable std::unordered_map<std::string, GLint> uniformLocations;
+
+#pragma endregion
 };

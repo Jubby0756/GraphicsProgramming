@@ -26,8 +26,41 @@ uniform float dt;             // seconds since last frame
 uniform uint objectCount;
 uniform float halfSide;       // x and z stay within +-halfSide
 uniform float boxHeight;      // y stays within 0..boxHeight
+uniform bool benchmark;//switches between benchmark + asteroid boundariess
+uniform float beltInnerRadius;
+uniform float beltOuterRadius;
+uniform float beltHeight;
 
 const float OBJECT_SCALE = 0.6;
+
+//generates a deterministic pseudo-random value
+//between 0 and 1 from an unsigned integer seed
+float hash(uint seed)
+{
+    seed ^= seed >> 16u;
+    seed *= 0x7feb352du;
+    seed ^= seed >> 15u;
+    seed *= 0x846ca68bu;
+    seed ^= seed >> 16u;
+
+    return float(seed >> 8u) / 16777215.0;
+}
+
+//smooth one-dimensional value noise
+float smoothNoise(float value, uint seed)
+{
+    uint cell = uint(floor(value));
+    float fraction = fract(value);
+
+    float a = hash(cell + seed);
+    float b = hash(cell + seed + 1u);
+
+    //smooth cubic interpolation
+    float weight = fraction * fraction *
+        (3.0 - 2.0 * fraction);
+
+    return mix(a, b, weight);
+}
 
 // put p back on the wall and send v the other way
 void bounce(inout float p, inout float v, float lo, float hi)
@@ -53,36 +86,106 @@ void main()
 	vec3 p = position[i].xyz;
 	vec3 v = velocity[i].xyz;
 
-	p += v * dt;
-	bounce(p.x, v.x, -halfSide, halfSide);
-	bounce(p.y, v.y, 0.0, boxHeight);
-	bounce(p.z, v.z, -halfSide, halfSide);
+	//procedural movement settings
+	const float NOISE_FREQUENCY = 0.35;
+	const float NOISE_STRENGTH = 4.0;
+
+	float noiseTime = time * NOISE_FREQUENCY;
+	
+	//generate independent noise for each movement axis
+	vec3 noiseDirection = vec3(
+								smoothNoise(noiseTime, i * 3u + 5000u),
+								smoothNoise(noiseTime, i * 3u + 6000u),
+								smoothNoise(noiseTime, i * 3u + 7000u)
+								);
+
+	//convert noise from 0..1 to -1..1
+	noiseDirection = noiseDirection * 2.0 - 1.0;
+
+	//combine existing movement with procedural variation
+	p += (v + noiseDirection * NOISE_STRENGTH) * dt;
+
+	if (benchmark)//keeps the og labs box boundaries for benchmarking
+	{
+		bounce(p.x, v.x, -halfSide, halfSide);
+		bounce(p.y, v.y, 0.0, boxHeight);
+		bounce(p.z, v.z, -halfSide, halfSide);
+	}
+	else
+	{
+		vec2 horizontalPosition = p.xz;//calcs asteroids distance from centre
+		float radius = length(horizontalPosition);
+		//restricts up and down movements within the belt
+		bounce(p.y, v.y, 5.0, 5.0 + beltHeight);
+
+	if (radius < beltInnerRadius || radius > beltOuterRadius)//keeps the atsreios wihtin boundaries
+	{
+		vec2 direction = radius > 0.0001f ? horizontalPosition / radius : vec2(1.0f, 0.0f);
+		const float correctedRadius = clamp(radius, beltInnerRadius, beltOuterRadius);
+
+		p.xz = direction * correctedRadius;//corrects pos when they leave the belt 
+		vec2 horizontalVelocity = v.xz;
+		const float radialVelocity = dot(horizontalVelocity, direction);
+		if ((radius < beltInnerRadius && radialVelocity < 0.0) || (radius > beltOuterRadius && radialVelocity > 0.0))
+		{
+			horizontalVelocity = reflect(horizontalVelocity, direction);//refelects em away
+			v.xz = horizontalVelocity;
+		}
+	}
+}
 
 	position[i] = vec4(p, 0.0);
 	velocity[i] = vec4(v, 0.0);
 
 	// same matrix as updateTransforms on the CPU: turn about y, scale, then translate
-	float angle = time + float(i) * 0.01;
-	float c = cos(angle);
-	float s = sin(angle);
+	//modified it myself to support individual rot, spped,s cale
+	//individual rotation speed and starting angle
+	float rotationSpeed = mix(0.2, 1.5, hash(i + 1000u));
+	float rotationOffset = hash(i + 2000u) * 6.283185;
 
-	mat4 rotate = mat4(
-		vec4(  c, 0.0,   -s, 0.0),
-		vec4(0.0, 1.0,  0.0, 0.0),
-		vec4(  s, 0.0,    c, 0.0),
-		vec4(0.0, 0.0,  0.0, 1.0));
+	float angle = time * rotationSpeed + rotationOffset;
+	
+	//generate an individual rotation axis
+	float axisY = mix(-1.0, 1.0, hash(i + 3000u));
+	float axisAngle = hash(i + 4000u) * 6.283185;
+	float axisRadius = sqrt(max(0.0, 1.0 - axisY * axisY));
 
-	mat4 scale = mat4(
-		vec4(OBJECT_SCALE, 0.0, 0.0, 0.0),
-		vec4(0.0, OBJECT_SCALE, 0.0, 0.0),
-		vec4(0.0, 0.0, OBJECT_SCALE, 0.0),
-		vec4(0.0, 0.0, 0.0, 1.0));
+	vec3 axis = vec3(
+					axisRadius * cos(axisAngle),
+					axisY,
+					axisRadius * sin(axisAngle)
+					);
+
+//Rodrigues' rotation formula
+//constructs rotatio matrix
+float c = cos(angle);
+float s = sin(angle);
+float t = 1.0 - c;
+
+float x = axis.x;
+float y = axis.y;
+float z = axis.z;
+
+mat4 rotate = mat4(
+					vec4(t*x*x+c,   t*x*y+s*z, t*x*z-s*y, 0.0),
+					vec4(t*x*y-s*z, t*y*y+c,   t*y*z+s*x, 0.0),
+					vec4(t*x*z+s*y, t*y*z-s*x, t*z*z+c,   0.0),
+					vec4(0.0,       0.0,       0.0,       1.0)
+					);
+
+//generate a consistent individual object scale
+float objectScale = OBJECT_SCALE * mix(0.5, 1.8, hash(i));
+
+mat4 scale = mat4(
+					vec4(objectScale, 0.0, 0.0, 0.0),
+					vec4(0.0, objectScale, 0.0, 0.0),
+					vec4(0.0, 0.0, objectScale, 0.0),
+					vec4(0.0, 0.0, 0.0, 1.0));
 
 	mat4 translate = mat4(
-		vec4(1.0, 0.0, 0.0, 0.0),
-		vec4(0.0, 1.0, 0.0, 0.0),
-		vec4(0.0, 0.0, 1.0, 0.0),
-		vec4(p, 1.0));
-
-	model[i] = translate * rotate * scale;
+						vec4(1.0, 0.0, 0.0, 0.0),
+						vec4(0.0, 1.0, 0.0, 0.0),
+						vec4(0.0, 0.0, 1.0, 0.0),
+						vec4(p, 1.0))
+	model[i] = translate * rotate * scale;//writes final model matrix directly to gpu storage buffer
 }

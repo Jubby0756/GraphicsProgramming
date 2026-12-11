@@ -45,6 +45,15 @@
     <ClCompile Include="SkyBox.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="UIRenderer.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Portal.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Framebuffer.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="MainGame.h">
@@ -78,6 +87,15 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="SkyBox.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="UIRenderer.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Portal.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Framebuffer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
@@ -145,6 +163,36 @@
     <None Include="..\res\lighting.vert">
       <Filter>Resource Files</Filter>
     </None>
+    <None Include="..\res\ui.frag">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="..\res\ui.vert">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="..\res\portal.frag">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="..\res\portal.vert">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="..\res\move.comp">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="..\res\monkey3.obj">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="..\res\object.frag">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="..\res\instanced.vert">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="..\res\space_ship_applied.mtl">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="..\res\explosionNoise.comp">
+      <Filter>Resource Files</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Image Include="..\res\mc.jpg">
@@ -153,9 +201,24 @@
     <Image Include="..\res\bricks.jpg">
       <Filter>Resource Files</Filter>
     </Image>
+    <Image Include="..\res\rickTexture.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="..\res\ateroid.png">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="..\res\spaceshipTexture.png">
+      <Filter>Resource Files</Filter>
+    </Image>
   </ItemGroup>
   <ItemGroup>
-    <Object Include="..\res\monkey3.obj">
+    <Object Include="..\res\rick.obj">
+      <Filter>Resource Files</Filter>
+    </Object>
+    <Object Include="..\res\space_ship_applied.obj">
+      <Filter>Resource Files</Filter>
+    </Object>
+    <Object Include="..\res\asteroid.obj">
       <Filter>Resource Files</Filter>
     </Object>
   </ItemGroup>

@@ -1,17 +1,16 @@
-//Version number
-#version 400
-//Layout Qualifer
-out vec4 fragcolor;
+#version 400 core
 
-//Tcs
 in vec2 TexCoords;
+out vec4 fragcolor;
+vec2 temp;
+
 uniform sampler2D diffuse;
 
- 
 void main()
 {
-//Setting each vector component to uniform varaible then setting final colour
-	vec4 color;
-	color = texture2D(diffuse, TexCoords);
-    fragcolor = color;
+    temp = TexCoords;
+    temp.y = 1.0 - TexCoords.y;
+    //componsate as the uv mapped was flipped upon export
+    fragcolor = texture(diffuse, temp);
+   
 }

@@ -9,105 +9,359 @@
 #include "transform.h"
 #include "SkyBox.h"
 #include "Texture.h"
+#include "UIRenderer.h"
+#include "Portal.h"
+#include "Framebuffer.h"
+
+#pragma region enums + structures
 
 enum class GameState { PLAY, EXIT };
 
-// Week 9: who builds the matrices. Keys 1 and 2 switch at run time.
 enum class DrawMode
 {
-	CPU_UPDATE = 1,    // the Week 8 baseline: the CPU builds the matrices, SubData uploads them
-	COMPUTE_MOVE = 2   // a compute shader moves the objects and builds their matrices. The GPU owns the state
+    //switches bwteen CPU + GPU object updtaes 
+    CPU_UPDATE = 1,
+    COMPUTE_MOVE = 2
 };
 
-// Week 7: per-frame data for every shader. Matches CameraBlock (std140).
 struct CameraData
 {
-	glm::mat4 view;        // offset   0
-	glm::mat4 projection;  // offset  64
-	glm::vec3 position;    // offset 128
-	float pad;             // offset 140
+    //cameraData shared between the shaders using a uniform buffer, padding required to match layout
+    glm::mat4 view;
+    glm::mat4 projection;
+    glm::vec3 position;
+    float pad;
 };
-static_assert(sizeof(CameraData) == 144, "CameraData does not match std140 CameraBlock");
+
+static_assert(sizeof(CameraData) == 144, "camera data doesnt match std140 (camera block)");//makes sure cpu struct matches gpus buffer size
+
+struct PortalData
+{
+    //each portal needs theyre own camera + framebuffer
+    Portal portal;
+    Framebuffer framebuffer;
+    Camera camera;
+    bool framebufferReady = false;
+};
+
+struct ObjectProperties 
+{
+    //keeps indivisual scale + rotation properties fro each asteroid
+    float scale;
+    float rotationSpeed;
+    float rotationOffset;
+    glm::vec3 rotationAxis;
+};
+
+#pragma endregion
+
 
 class MainGame
 {
 public:
-	MainGame();
-	~MainGame();
 
-	void run(bool benchmark, int startCount);
+///////// PUBLIC ///////////////////
+
+
+#pragma region constructor + destructor
+
+    MainGame();
+    ~MainGame();
+
+#pragma endregion
+
+
+#pragma region applications entry point
+
+    void run(bool benchmark, int startCount);
+
+#pragma endregion
+
 
 private:
-	void initSystems();
-	float gridExtent();
-	void placeCamera();
-	void setMode(DrawMode newMode);
-	int gridSide();
-	void layoutGrid();
-	void initGpuBuffers();
-	void processInput();
-	//new
-	void updateCameraMovement();
-	void gameLoop();
-	void drawGame();
 
-	void updateCameraBuffer();
-	void updateTransforms();               // mode 1
-	void uploadTransforms();               // mode 1
-	void dispatchMove();                   // mode 2
-	void drawInstanced();
-	void drawExplosion(); //new
-	void drawReflection(); //new
+///////// PRIVATE ///////////////////
 
-	void beginTimer(GLuint* queries);
-	void endTimer();
-	double readTimer(GLuint* queries);
-	void recordFrameTime();
 
-	Display _gameDisplay;
-	GameState _gameState;
-	Mesh mesh1;            // ball
-	Camera myCamera;
-	Shader instancedShader; // instanced.vert: model[gl_InstanceID] from the SSBO
-	Shader moveShader;      // move.comp
-	Skybox skybox;
-	//EXPLOSION
-	Shader explosionShader;
-	Mesh explosionMesh;
-	Texture explosionTexture;
-	Transform explosionTransform;
-	//MORE
-	Shader reflectionShader;
-	Texture reflectionTexture;
-	Transform reflectionTransform;
+#pragma region init
 
-	bool benchmark;        // --bench: cycle modes 1 and 2, one timing line each, then exit
-	int printsThisMode;
-	DrawMode mode;
-	int objectCount;
-	int gridsSize; //newnew
+    void initSystems();
+    void initGpuBuffers();//allocates buffers for camera data + instanced objecst
+    void initPortals();//initPortals and their framebuffers
+    void initExplosionNoise();//inits the explosion noise texture on the gpu 
 
-	// vec4 not vec3: std430 pads a vec3 array to 16 bytes a row
-	std::vector<glm::vec4> positions;
-	std::vector<glm::vec4> velocities;
-	std::vector<glm::mat4> transforms;    // mode 1 only
+#pragma endregion
 
-	// the move.comp uniform locations, looked up once
-	GLint moveTimeLoc, moveDtLoc, moveCountLoc, moveHalfSideLoc, moveBoxHeightLoc;
 
-	GLuint cameraUBO;      // binding 0
-	GLuint modelSSBO;      // binding 2, mat4 per object
-	GLuint positionSSBO;   // binding 3, vec4 per object
-	GLuint velocitySSBO;   // binding 4, vec4 per object
-	unsigned int frameIndex;
+#pragma region grids + setMode
 
-	// timing: CPU update, CPU submit, GPU compute, GPU draw, frame
-	GLuint computeTimer[2];
-	GLuint drawTimer[2];
-	Uint64 frameStart;
-	double updateMsTotal, submitMsTotal, computeMsTotal, drawMsTotal, frameMsTotal;
-	int framesTimed;
+    //calcs dimensions of the object grid
+    float gridExtent() const;
+    int gridSide() const;
+    //resets object layout when instance count changes
+    void layoutGrid();
+    //switchs between cpu and compute shader updates
+    void setMode(DrawMode newMode);
 
-	float counter;         // seconds since start
-	float deltaSeconds;    // last frame length, the dt for move.comp
+#pragma endregion
+
+
+#pragma region camera
+
+    void placeCamera();
+    void updateCameraMovement();
+    //updates shared camera uniform buffer fot the CURRENT viewpoint
+    void updateCameraBuffer(const Camera& camera);
+
+#pragma endregion
+
+
+#pragma region portal calculations
+
+    //updates each portals camera
+    void updatePortalCameras();
+    //calc transformation from one portal to the other 
+    glm::mat4 calculateLinkedTransform(const glm::mat4& inverseEntrance, const glm::mat4& exitTransform) const;
+    //detects when camera crossses the portal
+    void checkPortalTeleportation(const glm::vec3& previousPosition);
+    //used to adjust projection matrix to clip any unwanted geometry at the portals exit
+    glm::mat4 calculateObliqueProjection(const Camera& camera, const glm::mat4& exitTransform) const;
+
+#pragma endregion
+
+
+#pragma region process input 
+
+    void processInput();
+
+#pragma endregion
+
+
+#pragma region CPU object updates
+
+    //generates + caches individual asteroid properties
+    void initialiseObjectProperties();
+    //the update + upload for cpu generated transformation matrices
+    void updateTransforms();
+    void uploadTransforms();
+    //calcs movement and transform
+    void updateObjectMovement(int index, float noiseTime, float halfSide);
+    void updateObjectMatrix(int index);
+
+#pragma endregion
+
+
+#pragma region orbital movement
+
+    void updateOrbitalSpaceship();
+
+#pragma endregion
+
+
+#pragma region GPU updates (dispatchMove)
+
+    void dispatchMove();//compute shader to update movement + model matrices on the gpu
+
+#pragma endregion
+
+
+#pragma region draw (rendering objects)
+
+    //indivisual rendering technqiues
+    void drawInstanced();
+    void drawExplosion(const Camera& camera);
+    void drawReflection(const Camera& camera);
+    void drawSpaceship(const Camera& camera);
+    //shared scene rendeirng for cameras
+    void renderScene(Camera& camera, bool renderPortals);
+    //renders linked viewpoints to their framebuffers
+    void renderPortalViews();
+    //draw portals :0
+    void drawPortals(const Camera& camera);
+
+#pragma endregion
+
+
+#pragma region timer
+
+    //gpu timestamp, used to measure rendreing + compute performance
+    void beginTimer(const GLuint* queries);
+    double readTimer(const GLuint* queries);
+    void endTimer();
+    //records frame timings plus the reset collected benchmark results
+    void recordFrameTime();
+    void resetTimingStatistics();
+
+#pragma endregion
+
+
+#pragma region game l00p
+
+    void gameLoop();
+    void drawGame();
+
+#pragma endregion
+
+
+#pragma region core game system
+
+    Display _gameDisplay;
+    GameState _gameState;
+    //ateroid
+    Mesh mesh1;
+    Texture asteroidTexture;
+    Camera myCamera;
+    //shaders used for instanced rendering + gpu movements
+    Shader instancedShader;
+    Shader moveShader;
+
+
+    Skybox skybox;
+
+#pragma endregion
+
+
+#pragma region EXPLOSION
+
+    //geometry shader
+    Shader explosionShader;
+    Mesh explosionMesh;
+    Texture explosionTexture;
+    Transform explosionTransform;
+    //noise
+    Shader explosionNoiseShader;
+    GLuint explosionNoiseTexture = 0;
+    static constexpr int EXPLOSION_NOISE_SIZE = 256;
+    bool useExplosionNoise = true;
+    float explosionNoiseStrength = 0.8f;
+    bool explosionBackfaceCulling = false;
+
+#pragma endregion
+
+
+#pragma region reflection
+
+    Shader reflectionShader;
+    Texture reflectionTexture;
+    Transform reflectionTransform;
+    Mesh reflectionMesh;
+
+#pragma endregion
+
+
+#pragma region spaceship
+
+    Mesh spaceshipMesh;
+    Texture spaceshipTexture;
+    Transform spaceshipTransform;
+
+#pragma endregion
+
+
+#pragma region graphical effect visibility BOOl
+
+    bool showExplosion = true;
+    bool showReflection = true;
+    bool showInstances = true;
+    bool showPortal = true;
+    bool showUI = false;
+
+#pragma endregion
+
+
+#pragma region portal
+
+    //2 portals linkeddd
+    static constexpr int PORTAL_COUNT = 2;
+    //stores rendering resources
+    PortalData portals[PORTAL_COUNT];
+
+#pragma endregion
+
+
+#pragma region uiRenderer
+
+    UIRenderer uiRenderer;
+
+#pragma endregion
+
+
+#pragma region benchmark + gridsSize
+
+    //behcnmark settings & the consoles output tracking
+    bool benchmark;
+    int printsThisMode;
+    //current update mode and no of instanced objects
+    DrawMode mode;
+    int objectCount;
+    //cached gridsSize
+    int gridsSize;
+
+#pragma endregion
+
+
+#pragma region objecst dAtA
+
+    //vec4 to keep buffer alignment
+    std::vector<glm::vec4> positions;
+    std::vector<glm::vec4> velocities;
+    //mat4 generated during cpus update
+    std::vector<glm::mat4> transforms;
+    //
+    std::vector<ObjectProperties> objectProperties;
+
+#pragma endregion
+
+
+#pragma region cached compute uniform locations
+
+    //cache uniform locations to avoid unecessary lookups every frame
+    GLint moveTimeLoc;
+    GLint moveDtLoc;
+    GLint moveCountLoc;
+    GLint moveHalfSideLoc;
+    GLint moveBoxHeightLoc;
+    //additional unifoorms for the benchmark + asteroid
+    GLint moveBenchmarkLoc = -1;
+    GLint moveBeltInnerRadiusLoc = -1;
+    GLint moveBeltOuterRadiusLoc = -1;
+    GLint moveBeltHeightLoc = -1;
+
+#pragma endregion
+
+
+#pragma region gpu buffers
+
+    GLuint cameraUBO;      //binding 0
+    GLuint modelSSBO;      //binding 2
+    GLuint positionSSBO;   //binding 3
+    GLuint velocitySSBO;   //binding 4
+
+#pragma endregion
+
+
+#pragma region performance timing
+
+    unsigned int frameIndex;
+    GLuint computeTimer[2];
+    GLuint drawTimer[2];
+    Uint64 frameStart;
+    double updateMsTotal;
+    double submitMsTotal;
+    double computeMsTotal;
+    double drawMsTotal;
+    double frameMsTotal;
+    int framesTimed;
+    int gpuSamples = 0;
+    int frameSamples = 0;
+
+#pragma endregion
+
+
+#pragma region frames timing
+
+    float counter;         //seconds since start
+    float deltaSeconds;    //prev frame duration
+
+#pragma endregion
 };

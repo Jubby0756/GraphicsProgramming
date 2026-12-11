@@ -26,11 +26,47 @@ layout (std430, binding = 2) readonly buffer Models
 out vec3 worldPos;
 out vec3 worldNormal;
 out vec2 texCoord;
+const float DEFORMATION_STRENGTH = 0.45;
+const float NOISE_FREQUENCY = 2.0;
+
+float hash(uint seed)
+{
+    seed ^= seed >> 16u;
+    seed *= 0x7feb352du;
+    seed ^= seed >> 15u;
+    seed *= 0x846ca68bu;
+    seed ^= seed >> 16u;
+
+    return float(seed >> 8u) / 16777215.0;
+}
+
+//smooths 1d value noise
+float smoothNoise(float value, uint seed)
+{
+    uint cell = uint(floor(value));
+    float fraction = fract(value);
+
+    float a = hash(cell + seed);
+    float b = hash(cell + seed + 1u);
+
+    //smooths cubic interpolation
+    float weight = fraction * fraction *
+        (3.0 - 2.0 * fraction);
+    return mix(a, b, weight);
+}
 
 void main()
 {
 	mat4 m = model[gl_InstanceID];
-	vec4 wp = m * vec4(VertexPosition, 1.0);
+	vec3 deformedPosition = VertexPosition;
+	uint instanceSeed = uint(gl_InstanceID);//uses this to give each asteoid its own noise seed
+
+	float noiseCoord = abs(dot(VertexPosition, vec3(1.0, 0.7, 0.3))) * NOISE_FREQUENCY;
+	float noiseValue = smoothNoise(noiseCoord, instanceSeed);
+	float displacement = (noiseValue * 2.0 - 1.0) * DEFORMATION_STRENGTH;//this creates the irregular shape yayay
+	deformedPosition += normalize(VertexNormal) * displacement;//proc deforming for ateroids
+
+	vec4 wp = m * vec4(deformedPosition, 1.0);//transforms vertex into world space
 	worldPos = wp.xyz;
 	worldNormal = mat3(m) * VertexNormal;
 	texCoord = VertexTexCoord;
